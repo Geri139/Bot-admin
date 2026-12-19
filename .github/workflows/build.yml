@@ -2,6 +2,8 @@ name: APK fordítás
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,11 +16,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.7
-      - name: Kicsomagolás
-        run: unzip -q BotAdminApp.zip
+      - name: Zip kicsomagolása
+        run: unzip -q -o "BotAdminApp (1).zip"
       - name: Fordítás
-        run: cd BotAdminApp && gradle assembleDebug --no-daemon
+        run: |
+          cd BotAdminApp
+          gradle assembleDebug --no-daemon -PverCode=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: BotAdmin-apk
           path: BotAdminApp/app/build/outputs/apk/debug/app-debug.apk
+      - name: Kiadás (az app ebből frissít)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp BotAdminApp/app/build/outputs/apk/debug/app-debug.apk BotAdmin.apk
+          gh release create "v${{ github.run_number }}" BotAdmin.apk --title "Bot admin ${{ github.run_number }}" --notes-file BotAdminApp/app/src/main/assets/ujdonsagok.txt
