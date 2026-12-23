@@ -2,6 +2,11 @@ name: APK fordítás
 on:
   push:
   workflow_dispatch:
+    inputs:
+      vissza:
+        description: 'Visszaállítás: régi kiadás címkéje (pl. v54). Üresen hagyva a legfrissebb forrás készül.'
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -9,6 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Régi verzió forrásának visszaállítása
+        if: ${{ github.event.inputs.vissza != '' }}
+        run: |
+          C=$(git rev-list -n1 "${{ github.event.inputs.vissza }}")
+          git checkout "$C" -- BotAdminApp.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,4 +43,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp BotAdminApp/app/build/outputs/apk/debug/app-debug.apk BotAdmin.apk
-          gh release create "v${{ github.run_number }}" BotAdmin.apk --title "Bot admin ${{ github.run_number }}" --notes-file BotAdminApp/app/src/main/assets/ujdonsagok.txt
+          N=BotAdminApp/app/src/main/assets/ujdonsagok.txt
+          if [ -n "${{ github.event.inputs.vissza }}" ]; then { echo "↩ Visszaállítás: a ${{ github.event.inputs.vissza }} verzió tartalma, új verziószámmal"; cat "$N"; } > /tmp/jegyzet.txt; N=/tmp/jegyzet.txt; fi
+          gh release create "v${{ github.run_number }}" BotAdmin.apk --title "Bot admin ${{ github.run_number }}" --notes-file "$N"
